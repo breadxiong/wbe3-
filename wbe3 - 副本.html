@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web3钱包批量生成与查询</title>
+    <script src="./ether.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="number"], input[type="text"], select, input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .copy-all-btn {
+            background-color: #3498db;
+        }
+        .copy-all-btn:hover {
+            background-color: #2980b9;
+        }
+        .query-btn {
+            background-color: #9c27b0;
+        }
+        .query-btn:hover {
+            background-color: #7b1fa2;
+        }
+        .airdrop-btn {
+            background-color: #ff9800;
+        }
+        .airdrop-btn:hover {
+            background-color: #e68a00;
+        }
+        .output-box {
+            width: 100%;
+            height: 300px;
+            margin-top: 20px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            resize: vertical;
+            white-space: pre;
+            overflow-y: auto;
+        }
+        .match-result {
+            white-space: normal;
+        }
+        .loading {
+            display: none;
+            margin-top: 10px;
+            color: #666;
+        }
+        .tab {
+            overflow: hidden;
+            border: 1px solid #ccc;
+            background-color: #f1f1f1;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+        .tab button {
+            background-color: inherit;
+            float: left;
+            border: none;
+            outline: none;
+            cursor: pointer;
+            padding: 10px 16px;
+            transition: 0.3s;
+            color: #333;
+            margin-right: 0;
+        }
+        .tab button:hover {
+            background-color: #ddd;
+        }
+        .tab button.active {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .tabcontent {
+            display: none;
+            padding: 6px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .balance-cell {
+            text-align: right;
+            font-family: monospace;
+        }
+        .file-input-label {
+            display: inline-block;
+            padding: 10px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        .file-input-label:hover {
+            background-color: #45a049;
+        }
+        #fileInput {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Web3钱包批量生成与查询</h1>
+        
+        <div class="tab">
+            <button class="tablinks active" onclick="openTab(event, 'generate')">生成钱包</button>
+            <button class="tablinks" onclick="openTab(event, 'query')">查询余额</button>
+            <button class="tablinks" onclick="openTab(event, 'airdrop')">查询空投</button>
+        </div>
+        
+        <div id="generate" class="tabcontent" style="display: block;">
+            <div class="form-group">
+                <label for="walletCount">要生成的钱包数量:</label>
+                <input type="number" id="walletCount" min="1" max="1000" value="10">
+            </div>
+            
+            <button id="generateBtn">生成钱包</button>
+            <button id="copyAllBtn" class="copy-all-btn">复制全部信息</button>
+            <div id="loading1" class="loading">生成中，请稍候...</div>
+            
+            <textarea id="outputBox" class="output-box" readonly placeholder="生成的钱包信息将显示在这里..."></textarea>
+        </div>
+        
+        <div id="query" class="tabcontent">
+            <div class="form-group">
+                <label for="rpcUrl">RPC节点URL:</label>
+                <select id="rpcUrl">
+                    <option value="https://eth.llamarpc.com">Llamanodes (ETH,BSC,Polygon,Avalanche)</option>
+                    <option value="https://rpc.ankr.com/eth">Ankr (高峰期限速)</option>
+                    <option value="https://cloudflare-eth.com">Cloudflare (只能查eth)</option>
+                    <option value="custom">自定义</option>
+                </select>
+                <input type="text" id="customRpcUrl" style="display: none; margin-top: 5px;" placeholder="输入自定义RPC URL">
+            </div>
+            
+            <div class="form-group">
+                <label for="addressesInput">要查询的地址 (每行一个或制表符/逗号分隔):</label>
+                <textarea id="addressesInput" rows="5" style="width: 100%; padding: 8px;"></textarea>
+            </div>
+            
+            <button id="queryBtn" class="query-btn">查询余额</button>
+            <div id="loading2" class="loading">查询中，请稍候...</div>
+            
+            <div id="queryResults">
+                <table id="balanceTable">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>地址</th>
+                            <th>ETH余额</th>
+                            <th>最后交易</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="airdrop" class="tabcontent">
+            <div class="form-group">
+                <label for="airdropAddresses">要查询的地址 (每行一个):</label>
+                <textarea id="airdropAddresses" rows="5" style="width: 100%; padding: 8px;"></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="airdropFile">上传空投列表文件 (Excel/CSV):</label>
+                <label for="fileInput" class="file-input-label">选择文件</label>
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+                <span id="fileName" style="margin-left: 10px;">未选择文件</span>
+            </div>
+            
+            <button id="checkAirdropBtn" class="airdrop-btn">检查空投资格</button>
+            <div id="loading3" class="loading">查询中，请稍候...</div>
+            
+            <div class="output-box" id="airdropResults" style="height: 300px;"></div>
+        </div>
+    </div>
+
+    <script>
+        // 切换标签页
+        function openTab(evt, tabName) {
+            const tabcontent = document.getElementsByClassName("tabcontent");
+            for (let i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].style.display = "none";
+            }
+            const tablinks = document.getElementsByClassName("tablinks");
+            for (let i = 0; i < tablinks.length; i++) {
+                tablinks[i].className = tablinks[i].className.replace(" active", "");
+            }
+            document.getElementById(tabName).style.display = "block";
+            evt.currentTarget.className += " active";
+        }
+
+        // RPC URL选择变化
+        document.getElementById('rpcUrl').addEventListener('change', function() {
+            const customInput = document.getElementById('customRpcUrl');
+            customInput.style.display = this.value === 'custom' ? 'block' : 'none';
+        });
+
+        // 文件选择显示
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const fileName = e.target.files[0] ? e.target.files[0].name : '未选择文件';
+            document.getElementById('fileName').textContent = fileName;
+        });
+
+        // 生成钱包功能
+        document.getElementById('generateBtn').addEventListener('click', generateWallets);
+        document.getElementById('copyAllBtn').addEventListener('click', copyAllWallets);
+        
+        async function generateWallets() {
+            const count = parseInt(document.getElementById('walletCount').value);
+            if (isNaN(count) || count < 1 || count > 1000) {
+                alert('请输入1到1000之间的数字');
+                return;
+            }
+            
+            const generateBtn = document.getElementById('generateBtn');
+            const copyBtn = document.getElementById('copyAllBtn');
+            const loading = document.getElementById('loading1');
+            const outputBox = document.getElementById('outputBox');
+            
+            generateBtn.disabled = true;
+            copyBtn.disabled = true;
+            loading.style.display = 'block';
+            outputBox.value = '';
+            
+            try {
+                await new Promise(resolve => setTimeout(resolve, 50));
+                
+                let outputText = '';
+                
+                const batchSize = 50;
+                for (let i = 0; i < count; i++) {
+                    if (i % batchSize === 0 && i > 0) {
+                        outputBox.value = outputText;
+                        await new Promise(resolve => setTimeout(resolve, 0));
+                    }
+                    
+                    const mnemonic = ethers.Wallet.createRandom().mnemonic.phrase;
+                    const wallet = ethers.Wallet.fromMnemonic(mnemonic);
+                    outputText += `${wallet.address}\t${wallet.privateKey}\t${mnemonic}\n`;
+                }
+                
+                outputBox.value = outputText;
+            } catch (error) {
+                console.error('生成钱包时出错:', error);
+                alert('生成钱包时出错: ' + error.message);
+            } finally {
+                generateBtn.disabled = false;
+                copyBtn.disabled = false;
+                loading.style.display = 'none';
+            }
+        }
+        
+        function copyAllWallets() {
+            const outputBox = document.getElementById('outputBox');
+            if (!outputBox.value) {
+                alert('请先生成钱包！');
+                return;
+            }
+            
+            outputBox.select();
+            document.execCommand('copy');
+            window.getSelection().removeAllRanges();
+            alert('已复制');
+        }
+
+        // 查询余额功能
+        document.getElementById('queryBtn').addEventListener('click', queryBalances);
+        
+        async function queryBalances() {
+            const rpcSelect = document.getElementById('rpcUrl');
+            let rpcUrl = rpcSelect.value;
+            
+            if (rpcUrl === 'custom') {
+                rpcUrl = document.getElementById('customRpcUrl').value.trim();
+                if (!rpcUrl) {
+                    alert('请输入自定义RPC URL');
+                    return;
+                }
+            }
+            
+            const addressesInput = document.getElementById('addressesInput').value.trim();
+            if (!addressesInput) {
+                alert('请输入要查询的地址');
+                return;
+            }
+            
+            // 解析地址输入（支持多种分隔符）
+            let addresses = [];
+            if (addressesInput.includes('\t')) {
+                // 制表符分隔
+                const lines = addressesInput.split('\n');
+                for (const line of lines) {
+                    const parts = line.split('\t');
+                    if (parts[0] && ethers.utils.isAddress(parts[0])) {
+                        addresses.push(parts[0].trim());
+                    }
+                }
+            } else if (addressesInput.includes(',')) {
+                // 逗号分隔
+                addresses = addressesInput.split(',')
+                    .map(addr => addr.trim())
+                    .filter(addr => ethers.utils.isAddress(addr));
+            } else {
+                // 每行一个地址
+                addresses = addressesInput.split('\n')
+                    .map(addr => addr.trim())
+                    .filter(addr => ethers.utils.isAddress(addr));
+            }
+            
+            if (addresses.length === 0) {
+                alert('未找到有效的以太坊地址');
+                return;
+            }
+            
+            const queryBtn = document.getElementById('queryBtn');
+            const loading = document.getElementById('loading2');
+            const tableBody = document.querySelector('#balanceTable tbody');
+            
+            queryBtn.disabled = true;
+            loading.style.display = 'block';
+            tableBody.innerHTML = '';
+            
+            try {
+                // 创建provider连接
+                const provider = new ethers.providers.JsonRpcProvider(rpcUrl);
+                
+                // 批量查询余额
+                const batchSize = 20; // 每批查询20个地址
+                for (let i = 0; i < addresses.length; i += batchSize) {
+                    const batch = addresses.slice(i, i + batchSize);
+                    const promises = batch.map(addr => provider.getBalance(addr));
+                    
+                    const results = await Promise.all(promises);
+                    
+                    // 更新表格
+                    for (let j = 0; j < batch.length; j++) {
+                        const address = batch[j];
+                        const balance = ethers.utils.formatEther(results[j]);
+                        
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${i + j + 1}</td>
+                            <td>${address}</td>
+                            <td class="balance-cell">${parseFloat(balance).toFixed(6)} ETH</td>
+                            <td>查询中...</td>
+                        `;
+                        tableBody.appendChild(row);
+                        
+                        // 查询最后交易时间（可选，会增加查询时间）
+                        try {
+                            const history = await provider.getHistory(address);
+                            if (history.length > 0) {
+                                const lastTx = history[history.length - 1];
+                                const lastTxDate = new Date(lastTx.timestamp * 1000).toLocaleDateString();
+                                row.cells[3].textContent = lastTxDate;
+                            } else {
+                                row.cells[3].textContent = "无交易";
+                            }
+                        } catch (e) {
+                            row.cells[3].textContent = "查询失败";
+                        }
+                    }
+                    
+                    // 让UI有机会更新
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+                
+            } catch (error) {
+                console.error('查询余额时出错:', error);
+                alert('查询余额时出错: ' + error.message);
+            } finally {
+                queryBtn.disabled = false;
+                loading.style.display = 'none';
+            }
+        }
+
+        // 查询空投功能
+        document.getElementById('checkAirdropBtn').addEventListener('click', checkAirdrop);
+        
+        async function checkAirdrop() {
+            const addressesInput = document.getElementById('airdropAddresses').value.trim();
+            const fileInput = document.getElementById('fileInput');
+            
+            if (!addressesInput) {
+                alert('请输入要查询的地址');
+                return;
+            }
+            
+            if (!fileInput.files || fileInput.files.length === 0) {
+                alert('请上传空投列表文件');
+                return;
+            }
+            
+            // 获取输入地址（保留原始格式）
+            const inputAddresses = addressesInput.split('\n')
+                .map(addr => addr.trim())
+                .filter(addr => addr.length > 0);
+            
+            const checkBtn = document.getElementById('checkAirdropBtn');
+            const loading = document.getElementById('loading3');
+            const resultBox = document.getElementById('airdropResults');
+            
+            checkBtn.disabled = true;
+            loading.style.display = 'block';
+            resultBox.innerHTML = ''; // 清空结果
+            
+            try {
+                // 读取并解析文件
+                const file = fileInput.files[0];
+                const fileContent = await readFile(file);
+                const fileAddresses = parseFileContent(fileContent);
+                
+                // 创建匹配结果容器
+                const resultContainer = document.createElement('div');
+                resultContainer.className = 'match-result';
+                
+                // 统计结果
+                let matchCount = 0;
+                const matchedList = document.createElement('div');
+                const unmatchedList = document.createElement('div');
+                
+                // 检查每个输入地址
+                inputAddresses.forEach(addr => {
+                    const isMatched = fileAddresses.includes(addr);
+                    if (isMatched) {
+                        matchCount++;
+                        matchedList.innerHTML += `<div class="matched">✔ ${addr}</div>`;
+                    } else {
+                        unmatchedList.innerHTML += `<div class="unmatched">✖ ${addr}</div>`;
+                    }
+                });
+                
+                // 构建结果输出
+                resultContainer.innerHTML = `
+                    <h6>匹配结果（共 ${matchCount}/${inputAddresses.length} 个匹配）</h6>
+                    ${matchedList.innerHTML}
+                    ${unmatchedList.innerHTML ? '<h6>未匹配地址：</h6>' + unmatchedList.innerHTML : ''}
+                `;
+                
+                // 显示结果
+                resultBox.appendChild(resultContainer);
+                
+            } catch (error) {
+                resultBox.innerHTML = `<div class="unmatched">处理出错: ${error.message}</div>`;
+            } finally {
+                checkBtn.disabled = false;
+                loading.style.display = 'none';
+            }
+        }
+
+        // 修改文件解析函数
+        function parseFileContent(content) {
+            const addresses = [];
+            
+            if (typeof content === 'string') {
+                // 处理CSV/TXT文件
+                const lines = content.split('\n');
+                lines.forEach(line => {
+                    // 取第一个逗号或制表符前的内容作为地址
+                    const firstPart = line.split(/[,;\t]/)[0].trim();
+                    if (firstPart) {
+                        addresses.push(firstPart);
+                    }
+                });
+            } else {
+                // 处理Excel文件
+                const workbook = XLSX.read(content, { type: 'array' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+                
+                jsonData.forEach(row => {
+                    if (row[0]) {
+                        addresses.push(String(row[0]).trim());
+                    }
+                });
+            }
+            
+            return addresses.filter(addr => addr.length > 0);
+        }
+        
+        // 保持原有的readFile函数不变
+        function readFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    resolve(e.target.result);
+                };
+                
+                reader.onerror = function(e) {
+                    reject(new Error('文件读取失败'));
+                };
+                
+                if (file.name.endsWith('.csv') || file.name.endsWith('.txt')) {
+                    reader.readAsText(file);
+                } else {
+                    reader.readAsArrayBuffer(file);
+                }
+            });
+        }
+
+        function readFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    resolve(e.target.result);
+                };
+                
+                reader.onerror = function(e) {
+                    reject(new Error('文件读取失败'));
+                };
+                
+                if (file.name.endsWith('.csv')) {
+                    reader.readAsText(file);
+                } else {
+                    reader.readAsArrayBuffer(file);
+                }
+            });
+        }
+        
+        function parseAirdropList(data) {
+            const airdropList = [];
+            
+            if (data instanceof ArrayBuffer) {
+                // 处理Excel文件
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+                
+                for (const row of jsonData) {
+                    if (row[0] && ethers.utils.isAddress(row[0])) {
+                        airdropList.push(row[0].trim());
+                    }
+                }
+            } else {
+                // 处理CSV文件
+                const lines = data.split('\n');
+                for (const line of lines) {
+                    const address = line.split(',')[0].trim();
+                    if (address && ethers.utils.isAddress(address)) {
+                        airdropList.push(address);
+                    }
+                }
+            }
+            
+            return airdropList;
+        }
+    </script>
+</body>
+</html>
